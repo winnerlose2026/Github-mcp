@@ -21,10 +21,13 @@ own GitHub connector, so a broken release breaks his Claude sessions.
   (`.github/dependabot.yml`). Closing it is JD's call.
 - Every write tool must respect the read-only switch.
 
-## Releases are JD's call
-Don't bump the version, edit `CHANGELOG.md` release headings, or create tags or
-releases unless JD asks. Publishing runs from a published GitHub release and
-waits for approval on the `pypi` environment.
+## Releases
+Bumping the version is JD's call: don't change `version` in `pyproject.toml`,
+or edit `CHANGELOG.md` release headings, unless JD asks. When he does, bump the
+version and add its `## [x.y.z]` CHANGELOG section in the same PR. Once that PR
+merges, `release.yml` tags `vx.y.z`, publishes the GitHub release, and starts
+`publish.yml`; the PyPI upload still waits for approval on the `pypi`
+environment. Don't create tags or releases by hand.
 
 ## How PRs land
 
@@ -40,5 +43,11 @@ A PR is ready to merge only when all of these hold on its head commit:
 - No Important (🔴) finding from `claude[bot]` is still open. Optional nits
   get a reply but don't hold the merge.
 
-Open PRs ready for review, not as drafts. Code Review and PR Steward skip drafts.
+Once all of that holds, `.github/workflows/automerge.yml` squash-merges the PR
+and deletes its branch, then runs CI and Release on main. It only merges JD's
+own PRs (Claude sessions push as JD), never Dependabot or forks. Add the `hold`
+label to keep a PR open.
+
+Open PRs ready for review, not as drafts. Code Review, PR Steward and the
+auto-merge all skip drafts, so a draft just sits.
 `main` takes changes only through PRs that pass this gate.
