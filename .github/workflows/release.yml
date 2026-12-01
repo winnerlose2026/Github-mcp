@@ -1,0 +1,65 @@
+name: Release
+
+# Keeps GitHub Releases (and PyPI) in step with the version in pyproject.toml.
+#
+# Runs when a push to main touches pyproject.toml, when automerge.yml
+# dispatches it after merging a PR (a GITHUB_TOKEN merge fires no push event),
+# or by hand (Actions -> Release -> Run workflow). If v<version> is already
+# released (the edit was a dependency change, not a version bump) it does
+# nothing.
+#
+# Otherwise it tags v<version> at this commit, publishes a GitHub Release whose
+# notes are that version's CHANGELOG.md section plus GitHub's PR list, and
+# dispatches publish.yml on the new tag. (A release created with GITHUB_TOKEN
+# does not fire publish.yml's `release: published` trigger by itself.) The PyPI
+# upload still waits for approval on the `pypi` environment.
+on:
+  push:
+    branches: [main]
+    paths: [pyproject.toml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Publish v<version> if it isn't released yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ver=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          tag="v$ver"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::notice::Release $tag already exists. Nothing to do."
+            exit 0
+          fi
+          # This version's section of CHANGELOG.md: from its "## [x.y.z]"
+          # heading up to the next "## [" heading.
+          awk -v v="$ver" '
+            index($0, "## [" v "]") == 1 {on=1; next}
+            on && /^## \[/ {exit}
+            on {print}
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error::CHANGELOG.md has no section for [$ver]. Add one in the PR that bumps the version."
+            exit 1
+          fi
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "$tag" \
+            --notes-file notes.md --generate-notes
+          gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref "$tag"
