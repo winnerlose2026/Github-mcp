@@ -16,7 +16,9 @@ own GitHub connector, so a broken release breaks his Claude sessions.
 - `mcp` is pinned to `>=2,<3` on purpose: the code imports
   `mcp.server.mcpserver`, which exists only in mcp 2.x. Keep `pyproject.toml`
   and `requirements.txt` in step (`tests/test_requirements_sync.py` checks it).
-  Close Dependabot PRs that widen the bound, with an explanation.
+  Leave a Dependabot PR that widens the bound open, with a comment explaining
+  the pin: it's the repo's only notice that a new major has shipped
+  (`.github/dependabot.yml`). Closing it is JD's call.
 - Every write tool must respect the read-only switch.
 
 ## Releases are JD's call
